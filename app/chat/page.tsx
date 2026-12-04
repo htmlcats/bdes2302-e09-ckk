@@ -2,14 +2,26 @@
 
 import { useState } from "react";
 
+type ChatMessage = {
+    label: string;
+    text: string;
+};
+
+type ChatResponse = {
+    steps?: Array<{
+        content?: Array<{
+            text?: string;
+        }>;
+    }>;
+};
+
 export default function Home() {
-    const [messages, setMessages] = useState([]);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState("");
-    const [history, setHistory] = useState("");
     const [status, setStatus] = useState("Loading chat...");
     const [loading, setLoading] = useState(false);
 
-    function addMessage(label, text) {
+    function addMessage(label: string, text: string) {
         setMessages((prev) => [...prev, { label, text }]);
 
         setTimeout(scroll, 100);
@@ -21,8 +33,11 @@ export default function Home() {
 
     }
 
-    function showReply(data) {
-        const message = data.steps[1].content[0].text;
+    function showReply(data: ChatResponse) {
+        const message = data.steps?.[1]?.content?.[0]?.text;
+        if (!message) {
+            throw new Error("The chat response did not contain a reply.");
+        }
         addMessage("Robot 🤖", message);
     }
 
@@ -50,34 +65,21 @@ export default function Home() {
                 body: JSON.stringify(payload)
             };
 
-            try {
-                const response = await fetch(url, options);
-                const data = await response.json();
-                console.log(data);
-                showReply(data);
-
-            } catch (error) {
-                console.error(error);
+            const response = await fetch(url, options);
+            if (!response.ok) {
+                throw new Error(`Chat request failed with status ${response.status}.`);
             }
 
-            // API request goes here
-
-            // Example:
-            // const response = await fetch("/api/ai/request", {
-            //   method: "POST",
-            //   headers: { "Content-Type": "application/json" },
-            //   body: JSON.stringify({ message, history }),
-            // });
-            //
-            // const data = await response.json();
-            // showReply(data);
+            const data: ChatResponse = await response.json();
+            showReply(data);
+            setStatus("Ready");
 
         } catch (error) {
+            console.error(error);
             addMessage("System", "Something went wrong. Please try again.");
             setStatus("Error");
         } finally {
             setLoading(false);
-            setStatus("Ready");
         }
     }
 
